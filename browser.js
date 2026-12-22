@@ -190,7 +190,7 @@ const browserApi = (() => {
         const common = [...terms[i]].filter((x) => terms[j].has(x));
         if (
           common.length < 2 ||
-          (q && !tokens(q).some((x) => common.includes(x)))
+          (q && tokens(q).filter((x) => common.includes(x)).length < Math.max(1, Math.ceil(tokens(q).length / 2)))
         )
           continue;
         const score = common.length / Math.min(terms[i].size, terms[j].size);
