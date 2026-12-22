@@ -167,7 +167,7 @@ def enable_gemini(s):
         s = re.sub(r'<button [^>]*id="gemini-(toggle|settings)"[^>]*>[^<]*</button>', "", s)
         s = s.replace("Excerpts stay local. Optional Gemini sends your question and ranked passages to Google.", "Gemini sends questions, context and matching text via Cloudflare to Google.")
         s = s.replace("Answers quote the original text.", "Gemini uses matching passages via Cloudflare and Google.")
-    return re.sub(r'(src|href)="[.]/([^"?]+)(?:[?][^"]*)?"', r'\1="./\2?v=4"', s)
+    return re.sub(r'(src|href)="[.]/([^"?]+)(?:[?][^"]*)?"', r'\1="./\2?v=5"', s)
 
 
 update("index.html", enable_gemini)

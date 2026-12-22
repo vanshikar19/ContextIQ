@@ -31,7 +31,9 @@ const gemini = (() => {
         if (session !== id) return;
         const refs = Array.from(answer.matchAll(/\[(\d+)\]/g), m => Number(m[1]));
         if (answer.includes("INSUFFICIENT") || !refs.length || refs.some(n => n < 1 || n > evidence.length)) {
-          turn.answer = "Gemini could not verify an answer from these passages.";
+          turn.answer = answer.includes("INSUFFICIENT")
+            ? "The selected passages lack enough detail. Try adding a topic keyword or increasing the number of passages in Settings."
+            : "Gemini returned an answer without a valid source citation. Try asking again.";
           return;
         }
         turn.answer = answer;

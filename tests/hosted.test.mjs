@@ -38,3 +38,15 @@ test("Worker limits, secrets and browser integration",async t=>{
   assert.equal((await send({method:"POST",body:"{}"},"https://example.org")).status,403);
   assert.equal(calls,2);
 });
+
+test("definition questions favor explanatory text over repeated numbers", async () => {
+  const rows = [
+    ["01 Packing.pdf",7,"0 1 Packing 0 1 0 1 0 1 0 1 0 1 Packing 0 1"],
+    ["01 Packing.pdf",3,"Packing means selecting a subset of items. The goal is to maximize total value within the weight limit."],
+    ["01 Packing.pdf",5,"In 0/1 packing each item is either taken completely or left behind. Fractional choices are forbidden."]
+  ];
+  const code = fs.readFileSync("web/browser.js","utf8").replace("let docs = []","let docs = rows");
+  const api = vm.runInNewContext(code+"\nbrowserApi",{rows,performance});
+  const result = await api("ask",{q:"what is 0/1 packing",method:"BM25+",k:2});
+  assert.deepEqual(Array.from(result.hits, h=>h[0][1]).sort(),[3,5]);
+});

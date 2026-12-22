@@ -243,8 +243,27 @@ const browserApi = (() => {
         .sort((a, b) => b[col] - a[col])
         .forEach((h, i) => (h[3] += 1 / (61 + i)));
     const idx = { "BM25+": 2, "TF-IDF": 1, Hybrid: 3 }[method];
-    hits.sort((a, b) => b[idx] - a[idx]);
-    return { hits: hits.slice(0, k), ms: elapsed(start), method };
+    // Repeated digits in worked examples should not outrank explanatory prose.
+    const definition = /^\s*(?:what (?:is|are)|define|explain|describe|meaning of)\b/i.test(q);
+    const terms = [...query.keys()].filter(w => /\p{L}/u.test(w) &&
+      !["define", "explain", "describe", "meaning"].includes(w));
+    if (definition && terms.length) {
+      const peak = hits.reduce((max,h) => Math.max(max,h[idx]),0) || 1;
+      const score = new Map();
+      for (const h of hits) {
+        const text = h[0][2];
+        const words = tokens(text);
+        const body = new Set(words);
+        const coverage = terms.filter(w => body.has(w)).length / terms.length;
+        const prose = words.filter(w => /\p{L}{3}/u.test(w)).length;
+        const density = Math.min(1, prose / Math.max(10, words.length * 0.55));
+        const cue = /\b(?:definition|defined as|refers to|what is|goal|objective|either|means|consists of|such that)\b/i.test(text);
+        score.set(h, h[idx] / peak * 0.45 + coverage * density * (cue ? 1.4 : 1));
+      }
+      hits.sort((a,b) => score.get(b) - score.get(a));
+    } else hits.sort((a, b) => b[idx] - a[idx]);
+    return { hits: hits.slice(0, k), ms: elapsed(start), method,
+      why: definition && terms.length ? method + " · Prioritized explanatory passages over numeric tables." : undefined };
   }
 
   async function semantic(q, mode, priority, k) {
