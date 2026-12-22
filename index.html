@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>ContextIQ · Research desk</title>
+    <link rel="stylesheet" href="./styles/main.css" />
+    <script defer src="./core.js"></script>
+    <script defer src="./navigation.js"></script>
+    <script defer src="./components/library.js"></script>
+    <script defer src="./components/benchmarks.js"></script>
+    <script defer src="./components/evidence.js"></script>
+    <script defer src="./components/chat.js"></script>
+    <script defer src="./components/memory.js"></script>
+    <script defer src="./components/pdf-viewer.js"></script>
+    <script defer src="./components/contradictions.js"></script>
+    <script defer src="./components/knowledge-graph.js"></script>
+    <script defer src="./components/wave.js"></script>
+    <script defer src="./samples.js"></script><script defer src="./browser.js"></script><script defer src="./main.js"></script>
+  </head>
+  <body>
+    <aside>
+      <div class="brand">
+        <svg
+          viewBox="0 0 40 40"
+          width="35"
+          height="35"
+          fill="none"
+          stroke="#c1acff"
+          stroke-width="3.2"
+        >
+          <path
+            d="M34 12 20 4 6 12v16l14 8 14-8M33 20l-13-7-7 4v7l7 4 7-4-7-4"
+          /></svg
+        >Context<span>IQ</span>
+      </div>
+      <button id="new" class="wide">
+        <i data-icon="plus"></i>New chat<kbd>Ctrl K</kbd>
+      </button>
+      <label>Workspace</label>
+      <nav>
+        <button data-page="chat" class="active">
+          <i data-icon="chat"></i>Ask
+        </button>
+        <button data-page="docs">
+          <i data-icon="book"></i>Library<small id="qty"></small>
+        </button>
+        <button data-page="pins">
+          <i data-icon="pin"></i>Evidence board<small id="pqty"></small>
+        </button>
+        <button data-page="map"><i data-icon="spark"></i>Knowledge graph</button
+        ><button data-page="scan">
+          <i data-icon="layers"></i>Contradictions</button
+        ><button data-page="stats"><i data-icon="chart"></i>Benchmarks</button>
+      </nav>
+      <label>Recent questions</label>
+      <div id="history"></div>
+      <footer>
+        <button id="settings"><i data-icon="gear"></i>Settings</button>
+        <div class="engine">
+          <b></b>
+          <div id="status">Starting engine…</div>
+        </div>
+      </footer>
+    </aside>
+    <main>
+      <header>
+        <button id="menu" aria-label="Menu"><i data-icon="menu"></i></button
+        ><button id="collection">
+          <i data-icon="layers"></i><span id="title">Sample library</span
+          ><i data-icon="down"></i>
+        </button>
+        <div class="grow"></div><a class="repo" href="https://github.com/vanshikar19/ContextIQ" target="_blank" rel="noopener">GitHub ↗</a>
+        <button
+          id="motion"
+          title="Toggle animation"
+          aria-label="Toggle animation"
+        >
+          <i data-icon="wave"></i></button
+        ><button id="upload" class="outline">
+          <i data-icon="upload"></i>Add files
+        </button>
+      </header>
+      <div id="chat">
+        <section id="hero">
+          <canvas aria-hidden="true"></canvas>
+          <h1>What would you like to <em>know?</em></h1>
+          <p>Search your files in this browser. Answers cite the original text.</p>
+        </section>
+        <div class="wrap">
+          <div id="turns"></div>
+          <form id="ask">
+            <textarea
+              maxlength="500"
+              rows="2"
+              id="query"
+              placeholder="Ask a question about your documents…"
+              aria-label="Question"
+            ></textarea>
+            <div class="flex">
+              <button
+                type="button"
+                id="attach"
+                title="Add documents"
+                aria-label="Add documents"
+              >
+                <i data-icon="plus"></i>
+              </button>
+              <div class="select">
+                <i data-icon="spark"></i
+                ><select id="method" aria-label="Retrieval strategy"><option>BM25+</option><option>TF-IDF</option><option>Hybrid</option><option>MiniLM</option><option>Learned</option></select>
+              </div>
+              <div class="grow"></div>
+              <button type="button" id="model">Excerpts</button
+              ><button id="submit" aria-label="Send question">
+                <i data-icon="up"></i>
+              </button>
+            </div>
+          </form>
+          <div id="suggestions"></div>
+        </div>
+      </div>
+      <article id="page" hidden></article>
+    </main>
+    <dialog id="options">
+      <h2>Search settings</h2>
+      <label>Learned routing priority</label
+      ><select id="priority">
+        <option>Balanced</option>
+        <option>Fast</option>
+        <option>Thorough</option>
+      </select>
+      <select id="mode" hidden><option>Excerpts</option></select>
+      <div id="cloud" hidden></div>
+      <p>Browser edition · Answers quote the original text. MiniLM and Learned download a model from Hugging Face and a runtime from jsDelivr on first use. Your files stay in the browser.</p>
+      <p>For local Qwen generation, full neural contradiction checks and FAISS, <a href="https://github.com/vanshikar19/ContextIQ#quick-start" target="_blank" rel="noopener">run the Python edition</a>.</p>
+      <label>Sources per answer</label
+      ><input id="k" type="number" min="1" max="8" value="5" />
+      <p>
+        Follow-ups can use the last question. Check original passages before
+        relying on a claim.
+      </p>
+      <p>
+        <input type="checkbox" id="remember" /> Save new questions, answers and
+        passages in this browser (unencrypted)
+      </p>
+      <button id="clear" class="outline">Clear history for this library</button
+      ><br /><button class="primary close">Done</button>
+    </dialog>
+    <dialog id="add">
+      <h2>Add documents</h2>
+      <p>
+        Replace the current library with PDFs, Markdown or plain text. Up to 24
+        MB total. Switching clears recent questions.
+      </p>
+      <input type="file" id="files" multiple accept=".pdf,.txt,.md" />
+      <div class="flex">
+        <div>
+          <label>Words per passage</label
+          ><input id="size" type="number" value="125" min="60" max="240" />
+        </div>
+        <div>
+          <label>Overlap</label
+          ><input id="overlap" type="number" value="25" min="0" max="50" />
+        </div>
+      </div>
+      <p>
+        <input type="checkbox" id="save" /> Save original PDFs, extracted text
+        and settings in this browser (unencrypted)
+      </p>
+      <div class="flex">
+        <button class="close">Cancel</button>
+        <div class="grow"></div>
+        <button id="index" class="primary">Index documents</button>
+      </div>
+    </dialog>
+    <dialog id="detail">
+      <button class="close outline">Close</button>
+      <div id="content"></div>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+  </body>
+</html>
