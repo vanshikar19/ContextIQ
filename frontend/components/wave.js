@@ -85,6 +85,3 @@ $("motion").onclick = () => {
 };
 window.addEventListener("resize", () => draw());
 document.addEventListener("visibilitychange", () => draw());
-draw();
-historyList();
-refresh();

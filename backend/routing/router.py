@@ -1,7 +1,7 @@
 import re, json, csv
 from pathlib import Path
 import numpy as np
-from retrieval import MODES
+from backend.retrieval import MODES
 from functools import lru_cache
 
 
@@ -26,7 +26,7 @@ def features(questions, model):
 
 @lru_cache(1)
 def weights():
-    return json.loads(Path("router.json").read_text())
+    return json.loads(Path("training/artifacts/router.json").read_text())
 
 
 def predict(q, model, priority):
@@ -39,8 +39,8 @@ def predict(q, model, priority):
 
 
 def fit():
-    from model import encoder
-    from train_routes import records, sample
+    from backend.model import encoder
+    from training.train_routes import records, sample
 
     qs = {str(x["_id"]): x["text"] for x in records("queries")}
     data = dict(
@@ -63,14 +63,14 @@ def fit():
         cost=np.median(raw[:, :, 3], axis=0).tolist(),
         n=len(X),
     )
-    Path("router.json").write_text(json.dumps(w))
+    Path("training/artifacts/router.json").write_text(json.dumps(w))
     weights.cache_clear()
     results = {}
-    with open("results.csv") as f:
+    with open("evaluation/results/results.csv") as f:
         for row in csv.DictReader(f):
             results.setdefault(row["Query"], {})[row["Method"]] = row
     assert not set(results) & set(data)
-    with open("learned_results.csv", "w", newline="") as f:
+    with open("evaluation/results/learned_results.csv", "w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=row.keys())
         writer.writeheader()
         for q, r in results.items():
@@ -78,7 +78,7 @@ def fit():
             writer.writerow(r[method])
     import pandas as pd
 
-    df = pd.read_csv("learned_results.csv")
+    df = pd.read_csv("evaluation/results/learned_results.csv")
     print(df.Method.value_counts(), df.mean(numeric_only=True))
 
 

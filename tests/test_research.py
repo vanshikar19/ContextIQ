@@ -2,8 +2,8 @@ import unittest, tempfile, base64
 from pathlib import Path
 from unittest.mock import patch
 import pymupdf
-import research
-from research_server import api
+from backend.services import contradictions, memory
+from backend.server import api
 
 
 class ResearchTest(unittest.TestCase):
@@ -27,7 +27,7 @@ class ResearchTest(unittest.TestCase):
 
     def test_time(self):
         self.assertLess(
-            research.inference([("The lab opens at noon.", "The lab opens at 12 PM.")])[
+            contradictions.inference([("The lab opens at noon.", "The lab opens at 12 PM.")])[
                 0
             ][0],
             0.3,
@@ -36,8 +36,8 @@ class ResearchTest(unittest.TestCase):
     def test_session(self):
         with (
             tempfile.TemporaryDirectory() as tmp,
-            patch("library.ROOT", Path(tmp)),
-            patch("research.Path", lambda _: Path(tmp)),
+            patch("backend.library.ROOT", Path(tmp)),
+            patch("backend.services.memory.Path", lambda _: Path(tmp)),
         ):
             self.run_session()
 
@@ -74,7 +74,7 @@ class ResearchTest(unittest.TestCase):
         s = {}
         info = api(s, dict(op="load", id=info["saved"][0][0]))
         self.assertEqual(info["history"][0]["q"], r["q"])
-        self.assertIn("visitors", research.follow("Are they allowed?", r))
+        self.assertIn("visitors", memory.follow("Are they allowed?", r))
         row = api(s, dict(op="preview", name="Lab.pdf"))[0]
         self.assertTrue(api(s, dict(op="page", row=row))["found"])
         self.assertFalse(api(s, dict(op="clear")))

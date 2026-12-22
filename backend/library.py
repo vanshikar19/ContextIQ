@@ -1,7 +1,7 @@
 import json, hashlib
 from pathlib import Path
-from engine import chunks
-from retrieval import Search
+from backend.engine import chunks
+from backend.retrieval import Search
 
 ROOT = Path("libraries")
 

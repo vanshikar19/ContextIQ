@@ -1,8 +1,8 @@
 import csv, json, random, math
 from pathlib import Path
 import pandas as pd
-from model import encoder
-from retrieval import Search, MODES, cross
+from backend.model import encoder
+from backend.retrieval import Search, MODES, cross
 
 
 def metrics(ids, gold):
@@ -69,10 +69,10 @@ def main():
             "Relevant",
         ],
     )
-    table.to_csv("results.csv", index=False)
+    table.to_csv("evaluation/results/results.csv", index=False)
     summary = table.groupby("Method").mean(numeric_only=True).loc[MODES].round(4)
     print(summary)
-    summary.to_csv("summary.csv")
+    summary.to_csv("evaluation/results/summary.csv")
 
 
 if __name__ == "__main__":

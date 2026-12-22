@@ -1,10 +1,6 @@
-from contextlib import closing
-import json, re, sqlite3, base64, hashlib, math
-from collections import Counter
-from pathlib import Path
+import re
 from functools import lru_cache
 import numpy as np
-import pymupdf
 
 
 @lru_cache(1)
@@ -113,87 +109,3 @@ def scan(rows, model, q=""):
         pairs=len(pairs),
         items=sorted(out, key=lambda x: -x["score"]),
     )
-
-
-def graph(rows):
-    stop = set(
-        "this that from with have their your they when should could will must into there such were then each only does which about also than these those been some other more where after what under over between before would using within through while shall".split()
-    )
-    docs = {}
-    for n, p, t in rows:
-        if n not in docs and len(docs) >= 24:
-            continue
-        docs.setdefault(n, Counter()).update(
-            x for x in re.findall(r"[a-zA-Z][\w-]{3,}", t.lower()) if x not in stop
-        )
-    freq = Counter(w for c in docs.values() for w in c)
-    return {
-        n: sorted(
-            c,
-            key=lambda w: c[w] * (1 + math.log((len(docs) + 1) / freq[w])),
-            reverse=True,
-        )[:5]
-        for n, c in docs.items()
-    }
-
-
-def identity(lib):
-    return hashlib.sha256(json.dumps(lib.rows, ensure_ascii=False).encode()).hexdigest()
-
-
-def history(lib, action="read", turn=None):
-    path = Path("libraries")
-    path.mkdir(exist_ok=True)
-    key = identity(lib)
-    with closing(sqlite3.connect(path / "history.sqlite")) as db, db:
-        db.execute(
-            "CREATE TABLE IF NOT EXISTS turns (id INTEGER PRIMARY KEY, library TEXT, payload TEXT)"
-        )
-        if action == "clear":
-            db.execute("DELETE FROM turns WHERE library=?", (key,))
-        if turn:
-            db.execute(
-                "INSERT INTO turns(library,payload) VALUES(?,?)",
-                (key, json.dumps(turn)),
-            )
-        return [
-            json.loads(r[0])
-            for r in db.execute(
-                "SELECT payload FROM turns WHERE library=? ORDER BY id DESC LIMIT 50",
-                (key,),
-            )
-        ][::-1]
-
-
-def follow(q, last):
-    if not last or not re.search(
-        r"\b(it|its|they|them|their|that|this|those|there|he|she)\b|^(and|what about|how about|why\??$)",
-        q,
-        re.I,
-    ):
-        return q
-    return last["q"][:200] + " " + q
-
-
-def render_page(data, page, passage):
-    with pymupdf.open(stream=data, filetype="pdf") as doc:
-        pg = doc[page - 1]
-        rects = pg.search_for(passage)
-        if not rects:
-            words = passage.split()
-            for i in range(0, len(words), 9):
-                if len(words[i : i + 9]) >= 4:
-                    rects.extend(pg.search_for(" ".join(words[i : i + 9])))
-        for r in rects:
-            pg.draw_rect(r, color=None, fill=(1, 0.75, 0.05), fill_opacity=0.32)
-        pix = pg.get_pixmap(
-            matrix=pymupdf.Matrix(
-                min(2, 1800 / max(pg.rect.width, pg.rect.height)),
-                min(2, 1800 / max(pg.rect.width, pg.rect.height)),
-            )
-        )
-        return dict(
-            image=base64.b64encode(pix.tobytes()).decode(),
-            total=len(doc),
-            found=bool(rects),
-        )

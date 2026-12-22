@@ -1,8 +1,8 @@
 from pathlib import Path
 import json, random, csv
-from model import encoder
-from retrieval import Search, MODES, cross
-from bench import metrics
+from backend.model import encoder
+from backend.retrieval import Search, MODES, cross
+from evaluation.bench import metrics
 
 root = Path("benchmark/scifact")
 
@@ -40,6 +40,6 @@ if __name__ == "__main__":
             print(json.dumps([qid, scores]), file=f, flush=True)
             if i % 20 == 0:
                 print(i, flush=True)
-    import router
+    from backend.routing import router
 
     router.fit()

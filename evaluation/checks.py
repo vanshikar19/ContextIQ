@@ -1,7 +1,7 @@
-from model import encoder
-from engine import DEMO, chunks
-from answers import local, respond, EMPTY
-from retrieval import Search, MODES, cross
+from backend.model import encoder
+from backend.engine import DEMO, chunks
+from backend.answers import local, respond, EMPTY
+from backend.retrieval import Search, MODES, cross
 import csv
 
 cases = [
@@ -24,7 +24,7 @@ if __name__ == "__main__":
     lib = Search([r for k, v in DEMO.items() for r in chunks(k, v.encode())], m)
     ce = cross()
     llm = local()
-    with open("answer_checks.csv", "w", newline="", encoding="utf8") as f:
+    with open("evaluation/results/answer_checks.csv", "w", newline="", encoding="utf8") as f:
         writer = csv.writer(f)
         writer.writerow(["Question", "Expected", "Response", "Mode", "Pass"])
         for q, expected in cases:

@@ -3,7 +3,7 @@ from pathlib import Path
 import numpy as np
 import faiss
 from rank_bm25 import BM25Plus
-from engine import tokens
+from backend.engine import tokens
 from fastembed.rerank.cross_encoder import TextCrossEncoder
 
 MODES = ["BM25+", "FAISS", "Hybrid", "Hybrid + reranker"]

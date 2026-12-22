@@ -1,5 +1,5 @@
 import re
-from retrieval import MODES
+from backend.retrieval import MODES
 
 
 def route(q, priority="Balanced"):
@@ -59,10 +59,10 @@ if __name__ == "__main__":
             .splitlines(),
         )
     }
-    table = pd.read_csv("results.csv", dtype={"Query": str})
+    table = pd.read_csv("evaluation/results/results.csv", dtype={"Query": str})
     selected = table[
         table.apply(lambda r: route(queries[r.Query])[0] == r.Method, axis=1)
     ]
     assert len(selected) == table.Query.nunique()
-    selected.to_csv("adaptive_results.csv", index=False)
+    selected.to_csv("evaluation/results/adaptive_results.csv", index=False)
     print(selected.Method.value_counts(), selected.mean(numeric_only=True))

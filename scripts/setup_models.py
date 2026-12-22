@@ -1,4 +1,4 @@
-from model import encoder
+from backend.model import encoder
 from huggingface_hub import hf_hub_download
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path

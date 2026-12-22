@@ -1,6 +1,6 @@
 import re, threading
 import numpy as np
-from engine import generate, tokens
+from backend.engine import generate, tokens
 
 EMPTY = "I couldn't find enough evidence in this library."
 LOCK = threading.Lock()

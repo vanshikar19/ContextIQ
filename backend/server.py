@@ -5,16 +5,18 @@ from functools import lru_cache
 from http.cookies import SimpleCookie
 
 os.environ["HF_HUB_OFFLINE"] = "1"
-from model import encoder
-from retrieval import MODES, cross
-from answers import local, respond
-from engine import DEMO
-from adaptive import choose
-import library
+from backend.model import encoder
+from backend.retrieval import MODES, cross
+from backend.answers import local, respond
+from backend.engine import DEMO
+from backend.routing.adaptive import choose
+from backend import library
 
-import research, router, hashlib
+import hashlib, pymupdf
+from backend.routing import router
+from backend.services import memory, graph, pdf as pdf_viewer, contradictions
 
-PORT = 8523
+PORT = 8524
 ORIGIN = f"http://127.0.0.1:{PORT}"
 lock = threading.Lock()
 sessions = {}
@@ -31,9 +33,9 @@ def demo():
 
 
 def report():
-    with open("summary.csv") as f:
+    with open("evaluation/results/summary.csv") as f:
         rows = list(csv.DictReader(f))
-    with open("adaptive_results.csv") as f:
+    with open("evaluation/results/adaptive_results.csv") as f:
         replay = list(csv.DictReader(f))
     rows.append(
         {
@@ -45,7 +47,7 @@ def report():
             },
         }
     )
-    with open("learned_results.csv") as f:
+    with open("evaluation/results/learned_results.csv") as f:
         learned = list(csv.DictReader(f))
     rows.append(
         {
@@ -68,7 +70,7 @@ def api(s, d):
             ("Lab access.pdf", "Visitors are allowed inside the lab."),
             ("Visitor notice.pdf", "Visitors are not allowed inside the lab."),
         ]:
-            with research.pymupdf.open() as pdf:
+            with pymupdf.open() as pdf:
                 pg = pdf.new_page(width=540, height=660)
                 pg.insert_text(
                     (44, 70),
@@ -125,7 +127,7 @@ def api(s, d):
                 if file.exists():
                     s["pdf"][n] = file.read_bytes()
         else:
-            research.history(library.load(p, model())[0], "clear")
+            memory.history(library.load(p, model())[0], "clear")
             library.forget(p)
     if op == "demo":
         s.pop("lib", None)
@@ -137,23 +139,23 @@ def api(s, d):
             counts[n] = counts.get(n, 0) + 1
         return dict(
             pdf=list(s.get("pdf", {})),
-            history=research.history(lib),
+            history=memory.history(lib),
             files=list(counts.items()),
             demo="lib" not in s,
             saved=[(p.name, n) for p, n in library.saved().items()],
             stats=report(),
         )
     if op == "clear":
-        return research.history(lib, "clear")
+        return memory.history(lib, "clear")
     if op == "graph":
-        return research.graph(lib.rows)
+        return graph.graph(lib.rows)
     if op == "scan":
-        return research.scan(lib.rows, model(), d.get("q", ""))
+        return contradictions.scan(lib.rows, model(), d.get("q", ""))
     if op == "page":
         n, page, txt = d["row"]
         if n not in s.get("pdf", {}):
             raise ValueError("Re-upload the PDF to view its original pages.")
-        return research.render_page(s["pdf"][n], int(d.get("page", page)), txt)
+        return pdf_viewer.render_page(s["pdf"][n], int(d.get("page", page)), txt)
     if op == "preview":
         return [row for row in lib.rows if row[0] == d["name"]][:40]
     q = d["q"].strip()[:500]
@@ -168,7 +170,7 @@ def api(s, d):
             data.append(dict(method=method, ms=ms, rows=[h[0] for h in hits]))
         return data
     original = q
-    q = research.follow(q, d.get("last"))
+    q = memory.follow(q, d.get("last"))
     learned = d["method"] == "Learned"
     if learned:
         d["method"], quality = router.predict(q, model(), d["priority"])
@@ -207,7 +209,7 @@ def api(s, d):
         context=q[: -len(original)].strip(),
     )
     flags = (
-        research.scan([h[0] for h in hits], model(), q)
+        contradictions.scan([h[0] for h in hits], model(), q)
         if len({h[0][0] for h in hits}) > 1
         else {"items": []}
     )
@@ -226,8 +228,14 @@ def api(s, d):
         tag=tag,
     )
     if d.get("remember"):
-        research.history(lib, turn=result)
+        memory.history(lib, turn=result)
     return result
+
+
+FRONTEND = Path(__file__).resolve().parents[1] / "frontend"
+STATIC = {"/": FRONTEND / "index.html"}
+for asset in [*FRONTEND.glob("*.js"), *FRONTEND.glob("components/*.js"), *FRONTEND.glob("styles/*.css")]:
+    STATIC["/" + asset.relative_to(FRONTEND).as_posix()] = asset
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -243,7 +251,7 @@ class Handler(BaseHTTPRequestHandler):
         if cookie:
             self.send_header(
                 "Set-Cookie",
-                f"iqresearchv2={cookie}; HttpOnly; SameSite=Strict; Path=/",
+                f"iqworkspace={cookie}; HttpOnly; SameSite=Strict; Path=/",
             )
         self.end_headers()
         self.wfile.write(data)
@@ -253,18 +261,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error(403)
         if self.path == "/health":
             return self.send(b"ok", "text/plain")
-        if self.path not in ["/", "/research.js", "/research.css", "/wave.js"]:
+        asset = STATIC.get(self.path)
+        if asset is None:
             return self.send_error(404)
-        name = self.path[1:] or "research.html"
-        self.send(
-            Path(name).read_bytes(),
-            {
-                "/": "text/html",
-                "/wave.js": "text/javascript",
-                "/research.js": "text/javascript",
-                "/research.css": "text/css",
-            }[self.path],
-        )
+        content_type = {".js": "text/javascript", ".html": "text/html", ".css": "text/css"}
+        self.send(asset.read_bytes(), content_type[asset.suffix])
 
     def do_POST(self):
         if (
@@ -278,7 +279,7 @@ class Handler(BaseHTTPRequestHandler):
         if not 0 < length < 36000000:
             return self.send_error(413)
         data = self.rfile.read(length)
-        cookie = SimpleCookie(self.headers.get("Cookie", "")).get("iqresearchv2")
+        cookie = SimpleCookie(self.headers.get("Cookie", "")).get("iqworkspace")
         sid = cookie.value if cookie else None
         with lock:
             for old in list(sessions):

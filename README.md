@@ -23,14 +23,14 @@ The project was tested on Windows with Python 3.12 and [uv](https://docs.astral.
 ```powershell
 uv venv .venv --python 3.12
 uv pip install -r requirements.txt --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
-.\.venv\Scripts\python.exe setup_models.py
-.\.venv\Scripts\python.exe setup_research.py
-.\.venv\Scripts\python.exe research_server.py --open
+.\.venv\Scripts\python.exe -m scripts.setup_models
+.\.venv\Scripts\python.exe -m scripts.setup_research
+.\.venv\Scripts\python.exe -m backend.server --open
 ```
 
-The two setup scripts download pretrained model weights and the SciFact evaluation data from Hugging Face. The trained routing weights in [router.json](router.json) are included. Training is optional.
+The two setup scripts download pretrained model weights and the SciFact evaluation data from Hugging Face. The trained routing weights in [router.json](training/artifacts/router.json) are included. Training is optional.
 
-Open [localhost on port 8523](http://127.0.0.1:8523/). On later runs, double-click **Start ContextIQ.cmd** or run the last command again. Keep the terminal open while using the app.
+Open [localhost on port 8524](http://127.0.0.1:8524/). On later runs, double-click **Start ContextIQ.cmd** or run the last command again. Keep the terminal open while using the app.
 
 ## How it works
 
@@ -90,18 +90,18 @@ Training used 160 sampled training queries with seed 17, excluding test IDs. The
 
 Both policy rows reuse previously recorded rankings and timings for the selected methods. They exclude router inference, fallback, generation, contradiction checks and indexing. Times vary by hardware. These numbers do not measure answer accuracy or prove generalization to other collections.
 
-[Per-query measurements](results.csv) · [Rules replay](adaptive_results.csv) · [Learned replay](learned_results.csv) · [Sample answer checks](answer_checks.csv)
+[Per-query measurements](evaluation/results/results.csv) · [Rules replay](evaluation/results/adaptive_results.csv) · [Learned replay](evaluation/results/learned_results.csv) · [Sample answer checks](evaluation/results/answer_checks.csv)
 
 ## Tests and reproduction
 
 After setup, run the following commands from the repository root. Benchmark commands regenerate the corresponding CSV files. Training also replaces the local router weights.
 
 ```powershell
-.\.venv\Scripts\python.exe -m unittest test_research
-.\.venv\Scripts\python.exe checks.py
-.\.venv\Scripts\python.exe bench.py
-.\.venv\Scripts\python.exe adaptive.py
-.\.venv\Scripts\python.exe train_routes.py
+.\.venv\Scripts\python.exe -m unittest discover -s tests
+.\.venv\Scripts\python.exe -m evaluation.checks
+.\.venv\Scripts\python.exe -m evaluation.bench
+.\.venv\Scripts\python.exe -m backend.routing.adaptive
+.\.venv\Scripts\python.exe -m training.train_routes
 ```
 
 The tests cover conflicting and equivalent statements, contextual follow-ups, PDF highlighting, graph terms, saved libraries and isolated conversation history. The benchmark caches vectors in `benchmark/scifact/docs.faiss`. Rebuild this cache when changing the corpus or encoder.
@@ -114,14 +114,30 @@ The tests cover conflicting and equivalent statements, contextual follow-ups, PD
 - NLI scans at most 350 eligible sentences and 12 similar cross-document pairs per scan. Dates, negation and differences in scope can cause mistakes. Check both sources before interpreting a flag.
 - The local generator uses a short evidence selection. It can miss multi-document context. Citation numbers and word-overlap checks cannot guarantee factual support.
 
-## Implementation
+## Project structure
 
-| Files | Responsibility |
-|---|---|
-| [research_server.py](research_server.py), [research.js](research.js), [research.css](research.css) | Local server and browser interface |
-| [engine.py](engine.py), [library.py](library.py), [retrieval.py](retrieval.py) | Parsing, indexing and ranking |
-| [router.py](router.py), [train_routes.py](train_routes.py), [adaptive.py](adaptive.py) | Training, inference and routing baselines |
-| [answers.py](answers.py), [research.py](research.py) | Answers, NLI, graph, PDF rendering and SQLite |
-| [bench.py](bench.py), [test_research.py](test_research.py) | Evaluation and regression tests |
+```text
+ContextIQ/
+├── frontend/
+│   ├── components/     Chat, library, evidence board, PDF viewer, graph and NLI panels
+│   ├── styles/         Layout and responsive styles
+│   ├── index.html      Page shell
+│   └── main.js         Startup
+├── backend/
+│   ├── routing/        Learned router and rules
+│   ├── services/       Contradiction detection, graph, PDF rendering and memory
+│   └── server.py       Local HTTP server and API
+├── training/
+│   ├── artifacts/      Trained router weights
+│   └── train_routes.py Training pipeline
+├── evaluation/
+│   ├── results/        Benchmark and answer-check CSV files
+│   ├── bench.py        Retrieval evaluation
+│   └── checks.py       Sample answer checks
+├── scripts/            Model and dataset setup
+└── tests/              Regression tests
+```
+
+Run all commands from the repository root. The local `models/`, `libraries/` and `benchmark/` directories are created at runtime or during setup and excluded from version control.
 
 Pretrained models include [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2), [MS MARCO MiniLM](https://huggingface.co/Xenova/ms-marco-MiniLM-L-6-v2), [NLI MiniLM2](https://huggingface.co/cross-encoder/nli-MiniLM2-L6-H768) and [Qwen2.5 0.5B Instruct](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF). Their weights are downloaded separately and remain subject to their respective licenses.

@@ -8,7 +8,7 @@ from fastembed import TextEmbedding
 def encoder():
     return TextEmbedding(
         "sentence-transformers/all-MiniLM-L6-v2",
-        cache_dir=str(Path(__file__).parent / "models"),
+        cache_dir=str(Path(__file__).resolve().parents[1] / "models"),
         threads=4,
     )
 
