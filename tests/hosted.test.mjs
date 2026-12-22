@@ -27,6 +27,11 @@ test("Worker limits, secrets and browser integration",async t=>{
   env.VISITOR={limit:async()=>({success:false})};
   await api.answer(turn,api.session());
   assert.match(turn.answer,/limit/);
+  env.VISITOR=env.SITE;
+  env.GEMINI_API_KEY="masked...1234";
+  await api.answer(turn,api.session());
+  assert.match(turn.answer,/unavailable/);
+  assert.equal(calls,2);
   delete env.GEMINI_API_KEY;
   await api.answer(turn,api.session());
   assert.match(turn.answer,/unavailable/);
