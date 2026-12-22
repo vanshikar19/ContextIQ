@@ -1,10 +1,20 @@
 # ContextIQ
 
+[**Launch the live browser demo**](https://vanshikar19.github.io/ContextIQ/) · [Install the Python edition](#quick-start)
+
 **Local document search with adaptive retrieval, cited answers and cross-document contradiction checks.**
 
 ContextIQ lets you ask a question across PDFs, compare how four search methods rank the evidence, and inspect the original pages. When two passages appear to disagree, the app shows the competing claims and their sources so you can check the wording yourself.
 
 The default pipeline runs on CPU. After the initial model download, local inference works without an API key or an internet connection.
+
+## Browser edition
+
+The [GitHub Pages app](https://vanshikar19.github.io/ContextIQ/) runs on your device. Try a sample question or add a text-based PDF. The default search uses BM25+ and returns cited excerpts. You can also compare TF-IDF and hybrid rankings, browse the keyword graph, inspect PDF pages and pin evidence. Opt-in history and saved libraries use IndexedDB in the current browser.
+
+The browser edition uses wording and number differences to flag possible conflicts. MiniLM and Learned modes optionally fetch Transformers.js and MiniLM weights on first use. They fall back to keyword fusion if unavailable. Learned routing uses browser equivalents for the local retrieval strategies. The benchmark table below measures the Python implementation only.
+
+For Qwen generation, optional Gemini answers, FAISS, neural reranking and bidirectional NLI, install the Python edition. Never put a private API key in public source files.
 
 ## Try the two-minute demo
 
@@ -134,6 +144,7 @@ ContextIQ/
 │   ├── results/        Benchmark and answer-check CSV files
 │   ├── bench.py        Retrieval evaluation
 │   └── checks.py       Sample answer checks
+├── web/                Browser search engine and static Pages build
 ├── scripts/            Model and dataset setup
 └── tests/              Regression tests
 ```
@@ -141,3 +152,14 @@ ContextIQ/
 Run all commands from the repository root. The local `models/`, `libraries/` and `benchmark/` directories are created at runtime or during setup and excluded from version control.
 
 Pretrained models include [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2), [MS MARCO MiniLM](https://huggingface.co/Xenova/ms-marco-MiniLM-L-6-v2), [NLI MiniLM2](https://huggingface.co/cross-encoder/nli-MiniLM2-L6-H768) and [Qwen2.5 0.5B Instruct](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF). Their weights are downloaded separately and remain subject to their respective licenses.
+
+
+## Build the static demo
+
+With Python dependencies installed and Node.js available, run the commands below from the project root. The build uses only the frontend, public metrics, router weights, generated fictional examples, PDF.js and browser search code. Publish only the contents of the resulting site directory. GitHub Pages serves the root of the separate `gh-pages` branch.
+
+```powershell
+npm install --prefix build/deps --ignore-scripts pdfjs-dist@5.4.624
+.\.venv\Scripts\python.exe -m web.build build/site build/deps/node_modules
+.\.venv\Scripts\python.exe -m http.server 8080 --bind 127.0.0.1 --directory build/site
+```

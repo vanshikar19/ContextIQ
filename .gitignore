@@ -8,3 +8,4 @@ benchmark/
 *.gguf
 .ruff_cache/
 ContextIQ-source.zip
+build/
