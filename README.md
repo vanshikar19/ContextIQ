@@ -1,0 +1,127 @@
+# ContextIQ
+
+**Local document search with adaptive retrieval, cited answers and cross-document contradiction checks.**
+
+ContextIQ lets you ask a question across PDFs, compare how four search methods rank the evidence, and inspect the original pages. When two passages appear to disagree, the app shows the competing claims and their sources so you can check the wording yourself.
+
+The default pipeline runs on CPU. After the initial model download, local inference works without an API key or an internet connection.
+
+## Try the two-minute demo
+
+1. Open **Library → Try conflicting sample PDFs**.
+2. Ask **Are visitors allowed inside the lab?**
+3. Review the conflicting statements. Choose **View original** to inspect the highlighted text.
+4. Open **Knowledge graph** and select **visitors** to see both documents.
+5. Choose **Compare rankings** below the answer to inspect which passages each method retrieved.
+
+The example documents are fictional and generated locally. To use your own material, select **Add files** and upload searchable PDFs, Markdown or UTF-8 text files. The upload limit is 24 MB per batch. Image-only PDFs require OCR first.
+
+## Quick start
+
+The project was tested on Windows with Python 3.12 and [uv](https://docs.astral.sh/uv/). Run these commands in PowerShell from the repository root.
+
+```powershell
+uv venv .venv --python 3.12
+uv pip install -r requirements.txt --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
+.\.venv\Scripts\python.exe setup_models.py
+.\.venv\Scripts\python.exe setup_research.py
+.\.venv\Scripts\python.exe research_server.py --open
+```
+
+The two setup scripts download pretrained model weights and the SciFact evaluation data from Hugging Face. The trained routing weights in [router.json](router.json) are included. Training is optional.
+
+Open [localhost on port 8523](http://127.0.0.1:8523/). On later runs, double-click **Start ContextIQ.cmd** or run the last command again. Keep the terminal open while using the app.
+
+## How it works
+
+```mermaid
+flowchart TD
+    D[Documents] --> P[Page-aware passages]
+    P --> B[BM25+ index]
+    P --> F[MiniLM and FAISS]
+    Q[Question and optional previous turn] --> R[Learned router or manual choice]
+    R --> S[Select retrieval strategy]
+    B --> S
+    F --> S
+    S --> E[Ranked evidence]
+    E --> C[Cross-document NLI]
+    E --> A[Local Qwen or direct excerpts]
+    C --> V{Potential conflict?}
+    A --> V
+    V -->|Yes| W[Show both claims]
+    V -->|No| T[Answer with citations]
+    W --> H[Original PDF pages]
+    T --> H
+```
+
+### Retrieval and routing
+
+- **BM25+** ranks lexical matches. **FAISS** searches normalized 384-dimensional MiniLM embeddings by inner product.
+- **Hybrid** fuses the top 30 results from each method using reciprocal rank fusion with a constant of 60. **Hybrid + reranker** applies an MS MARCO cross-encoder to the first ten candidates.
+- **Learned** uses multi-output ridge regression to estimate the relevance of all four methods. It combines an embedding with seven query features and penalizes methods with high median training latency. Fast, Balanced and Thorough change the penalty. The predictions are estimates, not probabilities.
+- **Adaptive** uses explicit rules for query length, identifiers and comparison terms. You can also select a method manually.
+
+### Evidence and memory
+
+| Tool | Behavior |
+|---|---|
+| Contradiction checks | MiniLM2 NLI tests both directions of a sentence pair. A flag requires both contradiction scores to reach 0.70. |
+| Knowledge graph | Connects up to 24 documents through their five highest-ranked terms. A link shows term occurrence. |
+| PDF reader | Shows the original page alongside the answer and highlights matching text when alignment succeeds. |
+| Conversation history | Uses the preceding question to retrieve context for simple follow-ups. The current question guides sentence selection. |
+| Evidence board | Pins passages in the current tab and exports them with filenames and page numbers as Markdown. |
+
+## Retrieval experiment
+
+The evaluation uses [BEIR SciFact](https://huggingface.co/datasets/BeIR/scifact) and [relevance labels](https://huggingface.co/datasets/BeIR/scifact-qrels). The corpus contains 5,183 scientific documents. Each title and abstract is indexed as a single record. This measures retrieval independently of PDF parsing and answer generation.
+
+Training used 160 sampled training queries with seed 17, excluding test IDs. The regression target combines 30% Recall@5, 30% reciprocal rank at five and 40% nDCG@5. The evaluation used 100 held-out test queries sampled with seed 42.
+
+| Method | Recall@5 | MRR@5 | nDCG@5 | Mean retrieval time |
+|---|---:|---:|---:|---:|
+| BM25+ | 0.7678 | 0.6723 | 0.6885 | 31.01 ms |
+| FAISS | 0.8135 | 0.6760 | 0.7073 | **7.33 ms** |
+| Hybrid | 0.8085 | 0.6937 | 0.7225 | 38.99 ms |
+| Hybrid + reranker | 0.8093 | **0.7093** | **0.7229** | 891.91 ms |
+| Adaptive rules, replay | **0.8143** | 0.6962 | 0.7202 | 166.14 ms |
+| Learned router, replay | 0.7943 | 0.6768 | 0.6996 | 92.13 ms |
+
+**What the experiment showed.** The learned policy selected faster methods on average than the rules and lost two percentage points of recall. FAISS alone was faster and achieved higher recall than the learned policy on this sample. Reranking gave the best first-relevant-result ranking, at the highest latency.
+
+Both policy rows reuse previously recorded rankings and timings for the selected methods. They exclude router inference, fallback, generation, contradiction checks and indexing. Times vary by hardware. These numbers do not measure answer accuracy or prove generalization to other collections.
+
+[Per-query measurements](results.csv) · [Rules replay](adaptive_results.csv) · [Learned replay](learned_results.csv) · [Sample answer checks](answer_checks.csv)
+
+## Tests and reproduction
+
+After setup, run the following commands from the repository root. Benchmark commands regenerate the corresponding CSV files. Training also replaces the local router weights.
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest test_research
+.\.venv\Scripts\python.exe checks.py
+.\.venv\Scripts\python.exe bench.py
+.\.venv\Scripts\python.exe adaptive.py
+.\.venv\Scripts\python.exe train_routes.py
+```
+
+The tests cover conflicting and equivalent statements, contextual follow-ups, PDF highlighting, graph terms, saved libraries and isolated conversation history. The benchmark caches vectors in `benchmark/scifact/docs.faiss`. Rebuild this cache when changing the corpus or encoder.
+
+## Privacy and limitations
+
+- The server binds to loopback for personal use. Saved libraries and conversations are unencrypted and accessible to local users with file access.
+- **Save library** retains original PDFs, extracted passages and indexes. **Settings → Save new questions** stores questions, answers and evidence in SQLite. The latest 50 saved turns per library appear on reload. **New chat** resets active context. **Clear history** deletes saved turns for that library.
+- Optional Gemini mode sends the question and retrieved passages to Google. Check usage charges and document permissions before enabling it.
+- NLI scans at most 350 eligible sentences and 12 similar cross-document pairs per scan. Dates, negation and differences in scope can cause mistakes. Check both sources before interpreting a flag.
+- The local generator uses a short evidence selection. It can miss multi-document context. Citation numbers and word-overlap checks cannot guarantee factual support.
+
+## Implementation
+
+| Files | Responsibility |
+|---|---|
+| [research_server.py](research_server.py), [research.js](research.js), [research.css](research.css) | Local server and browser interface |
+| [engine.py](engine.py), [library.py](library.py), [retrieval.py](retrieval.py) | Parsing, indexing and ranking |
+| [router.py](router.py), [train_routes.py](train_routes.py), [adaptive.py](adaptive.py) | Training, inference and routing baselines |
+| [answers.py](answers.py), [research.py](research.py) | Answers, NLI, graph, PDF rendering and SQLite |
+| [bench.py](bench.py), [test_research.py](test_research.py) | Evaluation and regression tests |
+
+Pretrained models include [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2), [MS MARCO MiniLM](https://huggingface.co/Xenova/ms-marco-MiniLM-L-6-v2), [NLI MiniLM2](https://huggingface.co/cross-encoder/nli-MiniLM2-L6-H768) and [Qwen2.5 0.5B Instruct](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF). Their weights are downloaded separately and remain subject to their respective licenses.

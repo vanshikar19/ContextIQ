@@ -1,0 +1,13 @@
+Question,Expected,Response,Mode,Pass
+When are expense reports due?,14 days,Travelers must submit expense reports within 14 days of returning home. [1],Local Qwen,True
+How long can I borrow a laptop?,30 days,You may borrow a laptop for up to 30 days. [1],Local Qwen,True
+What is the learning budget?,800,“Each employee receives $800 per year for professional development.” [1],Related excerpt · unconfirmed,True
+When does the recording studio open?,8,The recording studio opens at 8 AM and closes at 6 PM on weekdays. [1],Local Qwen,True
+What is the receipt threshold?,25,“Attach itemized receipts for purchases over $25.” [1],Evidence check · excerpt,True
+When do unused funds expire?,December 31,Unused funds expire on December 31. [1],Local Qwen,True
+What is the capital of Finland?,Abstain,I couldn't find enough evidence in this library.,No match,True
+How much is a pizza?,Abstain,I couldn't find enough evidence in this library.,No match,True
+Who won the World Cup?,Abstain,I couldn't find enough evidence in this library.,No match,True
+What is the laptop serial number?,Abstain,I couldn't find enough evidence in this library.,No match,True
+What is the studio phone number?,Abstain,I couldn't find enough evidence in this library.,No match,True
+How many vacation days do I have?,Abstain,I couldn't find enough evidence in this library.,No match,True

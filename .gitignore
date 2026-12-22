@@ -1,0 +1,10 @@
+.venv/
+models/
+__pycache__/
+.env
+.streamlit/secrets.toml
+libraries/
+benchmark/
+*.gguf
+.ruff_cache/
+ContextIQ-source.zip
