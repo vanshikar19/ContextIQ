@@ -689,3 +689,11 @@ meter {
 }
 
 a{color:#ccbaff}.repo{text-decoration:none;font-size:13px;margin:0 7px} @media(max-width:490px){.repo{display:none}}
+#gemini-dialog [hidden]{display:none}
+#gemini-toggle{white-space:nowrap;color:#d6c3ff;border-color:#655581}
+#gemini-toggle.live{color:#aeffdb;border-color:#3d805e;background:#173b31}
+#gemini-feedback{color:#ffcfa4}
+#gemini-dialog h2{margin-bottom:14px}
+#gemini-dialog .pill{display:inline-block}
+@media(max-width:720px){.repo,#motion{display:none}#title{max-width:21vw}#gemini-toggle,#upload{font-size:12px;padding:7px}header{padding:0 6px}#collection{gap:3px;padding:5px}}
+@media(max-width:390px){#collection i{display:none}#upload i{display:none}}

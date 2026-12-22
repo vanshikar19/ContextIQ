@@ -1,4 +1,4 @@
-// Browser-only transport. No documents or questions are sent to a backend.
+// Local retrieval with opt-in Gemini generation.
 const browserApi = (() => {
   let docs = [],
     pdfs = new Map(),
@@ -190,7 +190,9 @@ const browserApi = (() => {
         const common = [...terms[i]].filter((x) => terms[j].has(x));
         if (
           common.length < 2 ||
-          (q && tokens(q).filter((x) => common.includes(x)).length < Math.max(1, Math.ceil(tokens(q).length / 2)))
+          (q &&
+            tokens(q).filter((x) => common.includes(x)).length <
+              Math.max(1, Math.ceil(tokens(q).length / 2)))
         )
           continue;
         const score = common.length / Math.min(terms[i].size, terms[j].size);
@@ -251,19 +253,24 @@ const browserApi = (() => {
     $("toast").textContent = "Loading MiniLM and encoding passages locally…";
     const started = performance.now();
     if (!encoderPromise)
-      encoderPromise = (async () => {
-        const { pipeline, env } =
-          await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1");
-        env.allowLocalModels = false;
-        env.backends.onnx.wasm.numThreads = 1;
-        return pipeline("feature-extraction", "Xenova/all-MiniLM-L6-v2", {
-          dtype: "q8",
-          device: "wasm",
-        });
-      })();
-    const encoder = await encoderPromise;
-    const embed = async (text) =>
-      (await encoder(text, { pooling: "mean", normalize: true })).tolist();
+      encoderPromise = new Worker("./embeddings.js?v=3", { type: "module" });
+    const worker = encoderPromise;
+    const embed = (text) =>
+      new Promise((resolve, reject) => {
+        const fail = () => {
+          worker.terminate();
+          clearTimeout(timer);
+          reject(Error("Embedding unavailable"));
+        };
+        const timer = setTimeout(fail, 60000);
+        worker.onerror = fail;
+        worker.onmessage = ({ data }) => {
+          if (!data) return fail();
+          clearTimeout(timer);
+          resolve(data);
+        };
+        worker.postMessage(text);
+      });
     const [v] = await embed([q]);
     let method = "MiniLM",
       why = "Cosine similarity over MiniLM sentence embeddings.";
@@ -391,6 +398,7 @@ const browserApi = (() => {
           ? "These passages may disagree. Check both originals."
           : best || "No matching evidence found. Try more specific terms.",
       };
+      if (b.mode === "Gemini") await gemini.answer(turn, b.session);
       if (b.remember)
         await store(
           "history:" + current,

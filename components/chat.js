@@ -79,9 +79,7 @@ async function ask(q) {
       priority: $("priority").value,
       k: $("k").value || 5,
       method: $("method").value,
-      ...(mode === "Gemini"
-        ? { key: $("key").value, mid: $("mid").value }
-        : {}),
+      session: gemini.session(),
     },
     "Searching and checking evidence…",
   );
