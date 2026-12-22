@@ -16,7 +16,8 @@ shutil.copytree("frontend", dest, dirs_exist_ok=True)
 for name in ["pdf.min.mjs", "pdf.worker.min.mjs"]:
     shutil.copyfile(args.modules / "pdfjs-dist/build" / name, dest / name)
 shutil.copyfile(args.modules / "pdfjs-dist/LICENSE", dest / "PDFJS-LICENSE.txt")
-shutil.copyfile("web/browser.js", dest / "browser.js")
+for script in ["browser.js", "gemini.js", "embeddings.js"]:
+    shutil.copyfile(Path("web") / script, dest / script)
 shutil.copyfile("training/artifacts/router.json", dest / "router.json")
 state = {}
 api(state, {"op": "example"})
@@ -130,5 +131,58 @@ update(
         'if (t.method !== "BM25+")', 'if (t.method !== "BM25+")'
     ).replace(
         'if (t.method !== "FAISS")', 'if (["BM25+","Hybrid"].includes(t.method))'
+    ),
+)
+
+
+def enable_gemini(s):
+    s = s.replace(
+        "</body>", Path("web/gemini.html").read_text(encoding="utf8") + "</body>"
+    )
+    s = s.replace(
+        '<a class="repo"',
+        '<button type="button" id="gemini-toggle" class="outline">Use Gemini</button><a class="repo"',
+    )
+    s = s.replace(
+        "<h2>Search settings</h2>",
+        '<h2>Search settings</h2><button id="gemini-settings" class="outline">Use Gemini with your API key</button>',
+    )
+    s = s.replace(
+        "<option>Excerpts</option>", "<option>Excerpts</option><option>Gemini</option>"
+    )
+    s = s.replace(
+        "Your files stay in the browser.",
+        "Excerpts stay local. Optional Gemini sends your question and ranked passages to Google.",
+    )
+    s = s.replace(
+        '<script defer src="./browser.js?v=2">',
+        '<script defer src="./gemini.js"></script><script defer src="./browser.js">',
+    )
+    return re.sub(r'(src|href)="[.]/([^"?]+)(?:[?][^"]*)?"', r'\1="./\2?v=3"', s)
+
+
+update("index.html", enable_gemini)
+update(
+    "components/chat.js",
+    lambda s: (
+        s[: s.index('      ...(mode === "Gemini"')]
+        + "      session: gemini.session(),\n"
+        + s[s.index('    },\n    "Searching') :]
+    ),
+)
+update(
+    "styles/main.css",
+    lambda s: (
+        s
+        + """
+#gemini-dialog [hidden]{display:none}
+#gemini-toggle{white-space:nowrap;color:#d6c3ff;border-color:#655581}
+#gemini-toggle.live{color:#aeffdb;border-color:#3d805e;background:#173b31}
+#gemini-feedback{color:#ffcfa4}
+#gemini-dialog h2{margin-bottom:14px}
+#gemini-dialog .pill{display:inline-block}
+@media(max-width:720px){.repo,#motion{display:none}#title{max-width:21vw}#gemini-toggle,#upload{font-size:12px;padding:7px}header{padding:0 6px}#collection{gap:3px;padding:5px}}
+@media(max-width:390px){#collection i{display:none}#upload i{display:none}}
+"""
     ),
 )

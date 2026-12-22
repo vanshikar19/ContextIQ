@@ -1,0 +1,45 @@
+<dialog id="gemini-dialog" aria-labelledby="gemini-heading">
+  <button type="button" class="outline close" style="float: right">
+    Close
+  </button>
+  <h2 id="gemini-heading">Gemini</h2>
+  <span id="gemini-state" class="pill"></span>
+  <p>
+    Connecting checks your key with Google. While enabled, each matching
+    question, relevant follow-up context and ranked passages go directly to
+    Google. Your quota applies and charges may apply.
+  </p>
+  <p>
+    ContextIQ keeps your key in this tab’s memory only. Refresh or disconnect to
+    remove it. Use a restricted key on a trusted device. Avoid confidential
+    documents.
+  </p>
+  <form id="connect-form" autocomplete="off">
+    <label for="gemini-key">Your Gemini API key</label>
+    <input
+      type="password"
+      id="gemini-key"
+      placeholder="Paste your API key"
+      required
+      autocomplete="off"
+      autocapitalize="none"
+      spellcheck="false"
+      maxlength="256"
+    />
+    <p>
+      <a
+        href="https://aistudio.google.com/apikey"
+        target="_blank"
+        rel="noopener noreferrer"
+        >Get a key from Google AI Studio ↗</a
+      >
+    </p>
+    <button type="submit" id="connect" class="primary">
+      Check key and enable Gemini
+    </button>
+    <p id="gemini-feedback" role="status"></p>
+  </form>
+  <button type="button" class="primary" id="disconnect" hidden>
+    Disconnect and remove key
+  </button>
+</dialog>

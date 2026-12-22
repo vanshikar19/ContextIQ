@@ -14,7 +14,15 @@ The [GitHub Pages app](https://vanshikar19.github.io/ContextIQ/) runs on your de
 
 The browser edition uses wording and number differences to flag possible conflicts. MiniLM and Learned modes optionally fetch Transformers.js and MiniLM weights on first use. They fall back to keyword fusion if unavailable. Learned routing uses browser equivalents for the local retrieval strategies. The benchmark table below measures the Python implementation only.
 
-For Qwen generation, optional Gemini answers, FAISS, neural reranking and bidirectional NLI, install the Python edition. Never put a private API key in public source files.
+### Optional Gemini answers
+
+Excerpts are the default. Choose **Use Gemini**, paste your own [Google AI Studio key](https://aistudio.google.com/apikey) and select **Check key and enable Gemini**. The browser requests the available models from Google and selects a supported Flash model. Each eligible question sends the question, any follow-up search context and retrieved passage text to Google. Your quota and billing apply. No matching passages or a detected conflict keeps the answer local. If generation fails or the response lacks valid citation numbers, the app shows the browser result.
+
+Select **Gemini on → Disconnect and remove key** or reload the tab to return to excerpts. ContextIQ keeps the key in page memory, never in the repository, URL, saved chat history or browser storage. Browser-side credentials are accessible to the browser and potentially extensions. Use a restricted key on a trusted device. Avoid confidential content and do not put a shared key in client code. Saved answers can contain document text.
+
+Run `node --test tests/gemini.test.cjs` for the simulated API tests. They require no key.
+
+For local Qwen generation, FAISS, neural reranking and bidirectional NLI, install the Python edition.
 
 ## Try the two-minute demo
 
