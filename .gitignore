@@ -9,3 +9,7 @@ benchmark/
 .ruff_cache/
 ContextIQ-source.zip
 build/
+
+.wrangler/
+.dev.vars*
+.env.*

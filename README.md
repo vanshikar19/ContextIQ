@@ -10,11 +10,19 @@ The default pipeline runs on CPU. After the initial model download, local infere
 
 ## Browser edition
 
-The [GitHub Pages app](https://vanshikar19.github.io/ContextIQ/) runs on your device. Try a sample question or add a text-based PDF. The default search uses BM25+ and returns cited excerpts. You can also compare TF-IDF and hybrid rankings, browse the keyword graph, inspect PDF pages and pin evidence. Opt-in history and saved libraries use IndexedDB in the current browser.
+The [GitHub Pages app](https://vanshikar19.github.io/ContextIQ/) ranks documents on your device and uses hosted Gemini for answers. Try a sample question or add a text-based PDF. The default search uses BM25+ to find matching evidence. You can also compare TF-IDF and hybrid rankings, browse the keyword graph, inspect PDF pages and pin evidence. Opt-in history and saved libraries use IndexedDB in the current browser.
 
 The browser edition uses wording and number differences to flag possible conflicts. MiniLM and Learned modes optionally fetch Transformers.js and MiniLM weights on first use. They fall back to keyword fusion if unavailable. Learned routing uses browser equivalents for the local retrieval strategies. The benchmark table below measures the Python implementation only.
 
-### Optional Gemini answers
+### Hosted Gemini answers
+
+The public site sends questions, follow-up context and up to five matching passages through a Cloudflare Worker to Google. Avoid confidential documents. If Gemini is unavailable or lacks citations, the app keeps the evidence visible and reports the issue. Visitors never need a key.
+
+Deploy from the repository root with `npx wrangler deploy --config worker/wrangler.toml`. Store `GEMINI_API_KEY` as a Cloudflare Worker secret. Build the Pages site with `--worker https://contextiq-gemini.YOUR-SUBDOMAIN.workers.dev` using your actual subdomain. Update the permitted origin in `worker/index.mjs` for other sites. The Worker limits requests per Cloudflare location to five per visitor IP and fifteen overall per minute. These limits and browser origin checks do not guarantee a spending cap. Set quotas in the Google project.
+
+Run `node --test tests/hosted.test.mjs` for simulated integration tests.
+
+### Standalone browser builds without --worker
 
 Excerpts are the default. Choose **Use Gemini**, paste your own [Google AI Studio key](https://aistudio.google.com/apikey) and select **Check key and enable Gemini**. The browser requests the available models from Google and selects a supported Flash model. Each eligible question sends the question, any follow-up search context and retrieved passage text to Google. Your quota and billing apply. No matching passages or a detected conflict keeps the answer local. If generation fails or the response lacks valid citation numbers, the app shows the browser result.
 
@@ -128,7 +136,7 @@ The tests cover conflicting and equivalent statements, contextual follow-ups, PD
 
 - The server binds to loopback for personal use. Saved libraries and conversations are unencrypted and accessible to local users with file access.
 - **Save library** retains original PDFs, extracted passages and indexes. **Settings → Save new questions** stores questions, answers and evidence in SQLite. The latest 50 saved turns per library appear on reload. **New chat** resets active context. **Clear history** deletes saved turns for that library.
-- Optional Gemini mode sends the question and retrieved passages to Google. Check usage charges and document permissions before enabling it.
+- The hosted site sends the question and retrieved passages to Google through Cloudflare. Check usage charges and document permissions before enabling it.
 - NLI scans at most 350 eligible sentences and 12 similar cross-document pairs per scan. Dates, negation and differences in scope can cause mistakes. Check both sources before interpreting a flag.
 - The local generator uses a short evidence selection. It can miss multi-document context. Citation numbers and word-overlap checks cannot guarantee factual support.
 

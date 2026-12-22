@@ -8,7 +8,10 @@ from backend.engine import DEMO
 parser = argparse.ArgumentParser()
 parser.add_argument("destination", type=Path)
 parser.add_argument("modules", type=Path)
+parser.add_argument("--worker", help="HTTPS origin of your deployed Worker")
 args = parser.parse_args()
+if args.worker and not re.fullmatch(r"https://contextiq-gemini[.][a-z0-9-]+[.]workers[.]dev", args.worker):
+    parser.error("Expected a contextiq-gemini workers.dev origin")
 dest = args.destination
 dest.mkdir(parents=True, exist_ok=True)
 shutil.copytree("frontend", dest, dirs_exist_ok=True)
@@ -19,6 +22,9 @@ shutil.copyfile(args.modules / "pdfjs-dist/LICENSE", dest / "PDFJS-LICENSE.txt")
 for script in ["browser.js", "gemini.js", "embeddings.js"]:
     shutil.copyfile(Path("web") / script, dest / script)
 shutil.copyfile("training/artifacts/router.json", dest / "router.json")
+if args.worker:
+    hosted = Path("web/hosted.js").read_text(encoding="utf-8-sig")
+    (dest / "gemini.js").write_text(hosted.replace("__WORKER_URL__", args.worker), encoding="utf8")
 state = {}
 api(state, {"op": "example"})
 for name, content in state["pdf"].items():
@@ -136,9 +142,8 @@ update(
 
 
 def enable_gemini(s):
-    s = s.replace(
-        "</body>", Path("web/gemini.html").read_text(encoding="utf8") + "</body>"
-    )
+    if not args.worker:
+        s = s.replace("</body>", Path("web/gemini.html").read_text(encoding="utf8") + "</body>")
     s = s.replace(
         '<a class="repo"',
         '<button type="button" id="gemini-toggle" class="outline">Use Gemini</button><a class="repo"',
@@ -158,7 +163,11 @@ def enable_gemini(s):
         '<script defer src="./browser.js?v=2">',
         '<script defer src="./gemini.js"></script><script defer src="./browser.js">',
     )
-    return re.sub(r'(src|href)="[.]/([^"?]+)(?:[?][^"]*)?"', r'\1="./\2?v=3"', s)
+    if args.worker:
+        s = re.sub(r'<button [^>]*id="gemini-(toggle|settings)"[^>]*>[^<]*</button>', "", s)
+        s = s.replace("Excerpts stay local. Optional Gemini sends your question and ranked passages to Google.", "Gemini sends questions, context and matching text via Cloudflare to Google.")
+        s = s.replace("Answers quote the original text.", "Gemini uses matching passages via Cloudflare and Google.")
+    return re.sub(r'(src|href)="[.]/([^"?]+)(?:[?][^"]*)?"', r'\1="./\2?v=4"', s)
 
 
 update("index.html", enable_gemini)
